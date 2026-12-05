@@ -71,6 +71,14 @@ The login auth flow starts with a user identifier, which could be an atproto han
 		http.Redirect(w, r, redirectURL, http.StatusFound)
 	}
 
+To request account registration at a specific authorization server, use [ClientApp.StartAuthFlowWithOptions] with the server URL and an explicit prompt. Whether registration is available depends on the server:
+
+	redirectURL, err := oauthApp.StartAuthFlowWithOptions(ctx, "https://bsky.social", AuthFlowOptions{
+		Prompt: "create",
+	})
+
+An explicit "login" prompt can also be requested. An empty prompt preserves the default behavior of [ClientApp.StartAuthFlow]. Both flows use the same callback processing.
+
 The service then waits for a callback request on the configured endpoint. The [ClientApp.ProcessCallback] method will load the earlier request metadata from the [ClientAuthStore], send an initial token request to the auth server, and validate that the session is consistent with the identifier from the beginning of the login flow.
 
 	http.HandleFunc("GET /oauth/callback", HandleOAuthCallback)

@@ -347,8 +347,22 @@ func parseAuthErrorReason(resp *http.Response, reqType string) string {
 	return errResp.Error
 }
 
+// AuthFlowOptions contains optional parameters for an OAuth authorization request.
+type AuthFlowOptions struct {
+	// Prompt is an optional hint to the authorization server, such as "create"
+	// for account registration or "login" to request authentication.
+	// An empty value omits the parameter, preserving the server's default behavior.
+	// Supported values and behavior depend on the authorization server.
+	Prompt string
+}
+
 // Low-level helper to send PAR request to auth server, which involves starting PKCE and DPoP.
 func (app *ClientApp) SendAuthRequest(ctx context.Context, authMeta *AuthServerMetadata, scopes []string, loginHint string) (*AuthRequestData, error) {
+	return app.SendAuthRequestWithOptions(ctx, authMeta, scopes, loginHint, AuthFlowOptions{})
+}
+
+// SendAuthRequestWithOptions sends a PAR request with optional authorization parameters.
+func (app *ClientApp) SendAuthRequestWithOptions(ctx context.Context, authMeta *AuthServerMetadata, scopes []string, loginHint string, opts AuthFlowOptions) (*AuthRequestData, error) {
 
 	parURL := authMeta.PushedAuthorizationRequestEndpoint
 	state := secureRandomBase64(16)
@@ -380,6 +394,9 @@ func (app *ClientApp) SendAuthRequest(ctx context.Context, authMeta *AuthServerM
 
 	if loginHint != "" {
 		body.LoginHint = &loginHint
+	}
+	if opts.Prompt != "" {
+		body.Prompt = &opts.Prompt
 	}
 	vals, err := query.Values(body)
 	if err != nil {
@@ -556,6 +573,14 @@ func (app *ClientApp) SendInitialTokenRequest(ctx context.Context, authCode stri
 //
 // The returned string will be a web URL that the user should be redirected to (in browser) to approve the auth flow.
 func (app *ClientApp) StartAuthFlow(ctx context.Context, identifier string) (string, error) {
+	return app.StartAuthFlowWithOptions(ctx, identifier, AuthFlowOptions{})
+}
+
+// StartAuthFlowWithOptions starts a new session with optional authorization parameters.
+//
+// To request account registration, pass the authorization server URL as identifier
+// and set opts.Prompt to "create". Registration support depends on the server.
+func (app *ClientApp) StartAuthFlowWithOptions(ctx context.Context, identifier string, opts AuthFlowOptions) (string, error) {
 
 	var authserverURL string
 	var accountDID syntax.DID
@@ -592,7 +617,7 @@ func (app *ClientApp) StartAuthFlow(ctx context.Context, identifier string) (str
 		return "", fmt.Errorf("fetching auth server metadata: %w", err)
 	}
 
-	info, err := app.SendAuthRequest(ctx, authserverMeta, app.Config.Scopes, identifier)
+	info, err := app.SendAuthRequestWithOptions(ctx, authserverMeta, app.Config.Scopes, identifier, opts)
 	if err != nil {
 		return "", fmt.Errorf("auth request failed: %w", err)
 	}
